@@ -205,23 +205,40 @@ export async function isTrackFavorite(trackId: string): Promise<boolean> {
 
 // ================= PLAY HISTORY =================
 
-export async function getPlayHistory(): Promise<Track[]> {
+export interface HistoryRecord {
+  track: Track;
+  playedAt: number;
+}
+
+export async function getPlayHistoryRecords(): Promise<HistoryRecord[]> {
   if (typeof window === 'undefined') return [];
   try {
-    const history = (await get(HISTORY_KEY, metaStore)) || [];
-    return history;
+    const raw = (await get(HISTORY_KEY, metaStore)) || [];
+    if (raw.length > 0 && !raw[0].track) {
+      return raw.map((t: Track, idx: number) => ({
+        track: t,
+        playedAt: Date.now() - idx * 60000,
+      }));
+    }
+    return raw;
   } catch (e) {
-    console.error('Failed to get history:', e);
+    console.error('Failed to get history records:', e);
     return [];
   }
+}
+
+export async function getPlayHistory(): Promise<Track[]> {
+  const records = await getPlayHistoryRecords();
+  return records.map((r) => r.track).filter(Boolean);
 }
 
 export async function addToHistory(track: Track): Promise<void> {
   if (typeof window === 'undefined') return;
   try {
-    const history = await getPlayHistory();
-    const filtered = history.filter((t) => t.id !== track.id);
-    const updated = [track, ...filtered].slice(0, 100); // keep last 100
+    const records = await getPlayHistoryRecords();
+    const newRecord: HistoryRecord = { track, playedAt: Date.now() };
+    const filtered = records.filter((r) => r.track?.id !== track.id);
+    const updated = [newRecord, ...filtered].slice(0, 500);
     await set(HISTORY_KEY, updated, metaStore);
   } catch (e) {
     console.error('Failed to add to history:', e);

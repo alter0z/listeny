@@ -14,6 +14,7 @@ import { ArtistDetailView } from '@/components/ArtistDetailView';
 import { QueueDrawer } from '@/components/QueueDrawer';
 import { FullscreenPlayer } from '@/components/FullscreenPlayer';
 import { ImportModal } from '@/components/ImportModal';
+import { WrappedModal } from '@/components/WrappedModal';
 
 export default function Home() {
   const [currentView, setCurrentView] = useState<'explore' | 'search' | 'library' | 'downloads' | 'playlist_detail' | 'artist_detail'>('explore');
@@ -22,6 +23,7 @@ export default function Home() {
   const [selectedPlaylist, setSelectedPlaylist] = useState<Playlist | null>(null);
   const [selectedArtist, setSelectedArtist] = useState<any | null>(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [isWrappedModalOpen, setIsWrappedModalOpen] = useState(false);
 
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [offlineCount, setOfflineCount] = useState(0);
@@ -83,6 +85,7 @@ export default function Home() {
           playlists={playlists}
           onSelectPlaylist={handleSelectPlaylist}
           onOpenImport={() => setIsImportModalOpen(true)}
+          onOpenWrapped={() => setIsWrappedModalOpen(true)}
           offlineCount={offlineCount}
         />
 
@@ -144,6 +147,10 @@ export default function Home() {
           setCurrentView('library');
           setLibraryTab('playlists');
         }}
+      />
+      <WrappedModal
+        isOpen={isWrappedModalOpen}
+        onClose={() => setIsWrappedModalOpen(false)}
       />
     </div>
   );

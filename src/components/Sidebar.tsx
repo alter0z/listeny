@@ -23,6 +23,7 @@ interface SidebarProps {
   playlists: Playlist[];
   onSelectPlaylist: (playlist: Playlist) => void;
   onOpenImport: () => void;
+  onOpenWrapped: () => void;
   offlineCount: number;
 }
 
@@ -32,6 +33,7 @@ export function Sidebar({
   playlists,
   onSelectPlaylist,
   onOpenImport,
+  onOpenWrapped,
   offlineCount,
 }: SidebarProps) {
   const [currentUser, setCurrentUserStr] = React.useState('default');
@@ -130,13 +132,21 @@ export function Sidebar({
       </div>
 
       {/* Import & Actions Bar */}
-      <div className="px-3 pt-2 pb-3">
+      <div className="px-3 pt-2 pb-3 space-y-2">
         <button
           onClick={onOpenImport}
           className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-emerald-500 to-teal-600 text-black shadow-md shadow-emerald-500/15 hover:opacity-95 active:scale-[0.98] transition-all"
         >
           <Sparkles className="w-4 h-4 stroke-[2.5]" />
           <span>Import Playlist</span>
+        </button>
+
+        <button
+          onClick={onOpenWrapped}
+          className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-purple-600 via-pink-600 to-amber-500 text-white shadow-lg shadow-pink-500/20 hover:opacity-95 active:scale-[0.98] transition-all"
+        >
+          <Sparkles className="w-4 h-4 text-amber-300 stroke-[2.5]" />
+          <span>Listeny Wrapped</span>
         </button>
       </div>
 
