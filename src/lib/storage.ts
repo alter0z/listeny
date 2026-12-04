@@ -237,8 +237,7 @@ export async function addToHistory(track: Track): Promise<void> {
   try {
     const records = await getPlayHistoryRecords();
     const newRecord: HistoryRecord = { track, playedAt: Date.now() };
-    const filtered = records.filter((r) => r.track?.id !== track.id);
-    const updated = [newRecord, ...filtered].slice(0, 500);
+    const updated = [newRecord, ...records].slice(0, 500);
     await set(HISTORY_KEY, updated, metaStore);
   } catch (e) {
     console.error('Failed to add to history:', e);

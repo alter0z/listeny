@@ -6,9 +6,9 @@ export interface WrappedStats {
   totalPlays: number;
   totalMinutes: number;
   topTrack: { track: Track; count: number } | null;
-  topArtist: { artist: string; count: number; minutes: number; thumbnail?: string } | null;
+  topArtist: { artist: string; count: number; minutes: number } | null;
   topTracks: { track: Track; count: number }[];
-  topArtists: { artist: string; count: number; minutes: number; thumbnail?: string }[];
+  topArtists: { artist: string; count: number; minutes: number }[];
   availableMonths: string[];
 }
 
@@ -40,7 +40,7 @@ export async function generateWrapped(monthKey?: string): Promise<WrappedStats> 
   let totalSeconds = 0;
 
   const trackCounts = new Map<string, { track: Track; count: number }>();
-  const artistCounts = new Map<string, { count: number; seconds: number; thumbnail?: string }>();
+  const artistCounts = new Map<string, { count: number; seconds: number }>();
 
   for (const rec of targetRecords) {
     const t = rec.track;
@@ -55,12 +55,9 @@ export async function generateWrapped(monthKey?: string): Promise<WrappedStats> 
     }
 
     const artist = t.artist || 'Unknown Artist';
-    const existingA = artistCounts.get(artist) || { count: 0, seconds: 0, thumbnail: t.thumbnail };
+    const existingA = artistCounts.get(artist) || { count: 0, seconds: 0 };
     existingA.count++;
     existingA.seconds += (t.duration || 180);
-    if (!existingA.thumbnail && t.thumbnail) {
-      existingA.thumbnail = t.thumbnail;
-    }
     artistCounts.set(artist, existingA);
   }
 
@@ -71,10 +68,10 @@ export async function generateWrapped(monthKey?: string): Promise<WrappedStats> 
   const topTracks = sortedTracks.slice(0, 5);
 
   const sortedArtists = Array.from(artistCounts.entries())
-    .map(([artist, data]) => ({ artist, count: data.count, minutes: Math.round(data.seconds / 60), thumbnail: data.thumbnail }))
+    .map(([artist, data]) => ({ artist, count: data.count, minutes: Math.round(data.seconds / 60) }))
     .sort((a, b) => b.count - a.count);
 
-  const topArtist = sortedArtists[0] ? { artist: sortedArtists[0].artist, count: sortedArtists[0].count, minutes: sortedArtists[0].minutes, thumbnail: sortedArtists[0].thumbnail } : null;
+  const topArtist = sortedArtists[0] ? { artist: sortedArtists[0].artist, count: sortedArtists[0].count, minutes: sortedArtists[0].minutes } : null;
   const topArtists = sortedArtists.slice(0, 5);
 
   return {

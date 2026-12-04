@@ -194,16 +194,8 @@ export function WrappedModal({ isOpen, onClose }: WrappedModalProps) {
                   </div>
                   {stats.topArtist ? (
                     <div>
-                      <div className="w-32 h-32 rounded-full bg-white/10 border-4 border-white/20 mx-auto overflow-hidden shadow-2xl mb-4 flex items-center justify-center">
-                        {stats.topArtist.thumbnail ? (
-                          <img
-                            src={stats.topArtist.thumbnail}
-                            alt={stats.topArtist.artist}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <UsersIcon className="w-16 h-16 text-zinc-400" />
-                        )}
+                      <div className="w-32 h-32 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 border-4 border-white/20 mx-auto overflow-hidden shadow-2xl mb-4 flex items-center justify-center text-white text-4xl font-black">
+                        {stats.topArtist.artist ? stats.topArtist.artist.charAt(0).toUpperCase() : <UsersIcon className="w-16 h-16 text-white/80" />}
                       </div>
                       <h2 className="text-3xl font-black text-white truncate px-4">{stats.topArtist.artist}</h2>
                       <p className="text-xs text-zinc-300 mt-1">
