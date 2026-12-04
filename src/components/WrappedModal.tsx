@@ -94,20 +94,27 @@ export function WrappedModal({ isOpen, onClose }: WrappedModalProps) {
 
             <div className="flex items-center gap-2">
               {stats && stats.availableMonths.length > 1 && (
-                <select
-                  value={selectedMonth}
-                  onChange={(e) => {
-                    setSelectedMonth(e.target.value);
-                    setActiveSlide(0);
-                  }}
-                  className="bg-black/40 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400"
-                >
-                  {stats.availableMonths.map((m) => (
-                    <option key={m} value={m} className="bg-zinc-900 text-white">
-                      {m}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select
+                    value={selectedMonth}
+                    onChange={(e) => {
+                      setSelectedMonth(e.target.value);
+                      setActiveSlide(0);
+                    }}
+                    className="appearance-none bg-black/60 border border-white/20 rounded-xl px-3.5 py-2 pr-8 text-xs font-semibold text-white focus:outline-none focus:border-amber-400 shadow-md cursor-pointer"
+                  >
+                    {stats.availableMonths.map((m) => (
+                      <option key={m} value={m} className="bg-zinc-900 text-white py-1">
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-zinc-400">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </div>
+                </div>
               )}
 
               <button
@@ -188,7 +195,15 @@ export function WrappedModal({ isOpen, onClose }: WrappedModalProps) {
                   {stats.topArtist ? (
                     <div>
                       <div className="w-32 h-32 rounded-full bg-white/10 border-4 border-white/20 mx-auto overflow-hidden shadow-2xl mb-4 flex items-center justify-center">
-                        <UsersIcon className="w-16 h-16 text-zinc-400" />
+                        {stats.topArtist.thumbnail ? (
+                          <img
+                            src={stats.topArtist.thumbnail}
+                            alt={stats.topArtist.artist}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <UsersIcon className="w-16 h-16 text-zinc-400" />
+                        )}
                       </div>
                       <h2 className="text-3xl font-black text-white truncate px-4">{stats.topArtist.artist}</h2>
                       <p className="text-xs text-zinc-300 mt-1">
