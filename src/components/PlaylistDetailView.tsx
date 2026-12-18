@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ArrowLeft,
   Play,
@@ -33,17 +33,71 @@ export function PlaylistDetailView({
   onBack,
   onPlaylistUpdated,
 }: PlaylistDetailViewProps) {
+  const [currentPlaylist, setCurrentPlaylist] = useState<Playlist>(playlist);
+  const [loadingTracks, setLoadingTracks] = useState(playlist.tracks.length === 0);
   const [cachingAll, setCachingAll] = useState(false);
   const [cacheProgress, setCacheProgress] = useState(0);
 
   const { playTrack, addToQueue, currentTrack, isPlaying, repeatMode, setRepeatMode, setAddToPlaylistTrack } = useAudioPlayer();
 
-  const totalSeconds = playlist.tracks.reduce((acc, t) => acc + (t.duration || 0), 0);
+  useEffect(() => {
+    setCurrentPlaylist(playlist);
+    if (!playlist.tracks || playlist.tracks.length === 0) {
+      let isMounted = true;
+      setLoadingTracks(true);
+      (async () => {
+        try {
+          // Try fetching as playlist first
+          let res = await fetch(getApiUrl(`/api/playlist/${playlist.id}`));
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.tracks && data.tracks.length > 0) {
+              if (isMounted) {
+                setCurrentPlaylist(data);
+                setLoadingTracks(false);
+                return;
+              }
+            }
+          }
+
+          // Try fetching as album
+          res = await fetch(getApiUrl(`/api/album/${playlist.id}`));
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.tracks && data.tracks.length > 0) {
+              if (isMounted) {
+                setCurrentPlaylist({
+                  id: data.id,
+                  title: data.title,
+                  description: data.artist ? `Album by ${data.artist}` : undefined,
+                  thumbnail: data.thumbnail,
+                  author: data.artist,
+                  tracks: data.tracks,
+                  source: 'youtube',
+                });
+                setLoadingTracks(false);
+                return;
+              }
+            }
+          }
+        } catch (err) {
+          console.error('Failed to fetch playlist/album tracks:', err);
+        } finally {
+          if (isMounted) setLoadingTracks(false);
+        }
+      })();
+      return () => {
+        isMounted = false;
+      };
+    }
+  }, [playlist]);
+
+  const totalSeconds = currentPlaylist.tracks.reduce((acc, t) => acc + (t.duration || 0), 0);
   const totalMins = Math.floor(totalSeconds / 60);
 
   const handlePlayAll = (shuffle: boolean = false) => {
-    if (playlist.tracks.length === 0) return;
-    let list = [...playlist.tracks];
+    if (currentPlaylist.tracks.length === 0) return;
+    let list = [...currentPlaylist.tracks];
     if (shuffle) {
       list = list.sort(() => Math.random() - 0.5);
     }
@@ -51,18 +105,18 @@ export function PlaylistDetailView({
   };
 
   const handleLoopPlaylist = () => {
-    if (playlist.tracks.length === 0) return;
+    if (currentPlaylist.tracks.length === 0) return;
     setRepeatMode('all');
-    playTrack(playlist.tracks[0], [...playlist.tracks]);
+    playTrack(currentPlaylist.tracks[0], [...currentPlaylist.tracks]);
   };
 
   const handleCacheAll = async () => {
-    if (cachingAll || playlist.tracks.length === 0) return;
+    if (cachingAll || currentPlaylist.tracks.length === 0) return;
     setCachingAll(true);
     setCacheProgress(0);
 
-    for (let i = 0; i < playlist.tracks.length; i++) {
-      const track = playlist.tracks[i];
+    for (let i = 0; i < currentPlaylist.tracks.length; i++) {
+      const track = currentPlaylist.tracks[i];
       try {
         const res = await fetch(getApiUrl(`/api/stream/${track.id}`));
         if (res.ok) {
@@ -92,24 +146,24 @@ export function PlaylistDetailView({
 
         <div className="flex flex-col sm:flex-row items-center sm:items-end gap-6 lg:gap-8">
           <div className="w-48 h-48 sm:w-56 sm:h-56 rounded-2xl bg-[#181824] shadow-2xl shadow-black/80 overflow-hidden shrink-0 border border-white/10">
-            <PlaylistCover playlist={playlist} className="w-full h-full" iconClassName="w-16 h-16 text-zinc-600" />
+            <PlaylistCover playlist={currentPlaylist} className="w-full h-full" iconClassName="w-16 h-16 text-zinc-600" />
           </div>
 
           <div className="flex-1 text-center sm:text-left">
             <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[11px] font-bold uppercase tracking-wider mb-2">
-              <span>{playlist.source?.toUpperCase() || 'PLAYLIST'}</span>
+              <span>{currentPlaylist.source?.toUpperCase() || 'PLAYLIST'}</span>
             </div>
 
             <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
-              {playlist.title}
+              {currentPlaylist.title}
             </h1>
 
             <p className="text-xs sm:text-sm text-zinc-400 mt-2">
-              {playlist.description || `Curated by ${playlist.author || 'Listeny'}`}
+              {currentPlaylist.description || `Curated by ${currentPlaylist.author || 'Listeny'}`}
             </p>
 
             <div className="flex items-center gap-2 mt-3 text-xs text-zinc-400 font-medium justify-center sm:justify-start">
-              <span>{playlist.tracks.length} songs</span>
+              <span>{currentPlaylist.tracks.length} songs</span>
               <span>•</span>
               <span>About {totalMins} minutes</span>
             </div>
@@ -118,7 +172,8 @@ export function PlaylistDetailView({
             <div className="flex items-center gap-3 mt-6 flex-wrap justify-center sm:justify-start">
               <button
                 onClick={() => handlePlayAll(false)}
-                className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold shadow-lg shadow-emerald-500/25 active:scale-95 transition-all"
+                disabled={loadingTracks || currentPlaylist.tracks.length === 0}
+                className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold shadow-lg shadow-emerald-500/25 active:scale-95 transition-all disabled:opacity-50"
               >
                 <Play className="w-4 h-4 fill-black" />
                 <span>Play All</span>
@@ -126,7 +181,8 @@ export function PlaylistDetailView({
 
               <button
                 onClick={() => handlePlayAll(true)}
-                className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold border border-white/10 transition-colors"
+                disabled={loadingTracks || currentPlaylist.tracks.length === 0}
+                className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold border border-white/10 transition-colors disabled:opacity-50"
               >
                 <Shuffle className="w-4 h-4" />
                 <span>Shuffle</span>
@@ -134,7 +190,8 @@ export function PlaylistDetailView({
 
               <button
                 onClick={handleLoopPlaylist}
-                className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white text-xs font-semibold border border-white/10 transition-colors"
+                disabled={loadingTracks || currentPlaylist.tracks.length === 0}
+                className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white text-xs font-semibold border border-white/10 transition-colors disabled:opacity-50"
                 title="Play playlist on repeat"
               >
                 <Repeat className="w-4 h-4" />
@@ -143,7 +200,7 @@ export function PlaylistDetailView({
 
               <button
                 onClick={handleCacheAll}
-                disabled={cachingAll}
+                disabled={cachingAll || loadingTracks || currentPlaylist.tracks.length === 0}
                 className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white text-xs font-semibold border border-white/10 transition-colors disabled:opacity-50"
                 title="Download all tracks for offline playback"
               >
@@ -151,7 +208,7 @@ export function PlaylistDetailView({
                   <>
                     <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
                     <span>
-                      Caching ({cacheProgress}/{playlist.tracks.length})
+                      Caching ({cacheProgress}/{currentPlaylist.tracks.length})
                     </span>
                   </>
                 ) : (
@@ -168,13 +225,18 @@ export function PlaylistDetailView({
 
       {/* Tracklist Section */}
       <div className="px-6 lg:px-10 py-6">
-        {playlist.tracks.length === 0 ? (
+        {loadingTracks ? (
+          <div className="text-center py-20 flex flex-col items-center justify-center gap-3 text-zinc-400 text-xs">
+            <Loader2 className="w-8 h-8 animate-spin text-emerald-400" />
+            <span>Loading tracks for {currentPlaylist.title}...</span>
+          </div>
+        ) : currentPlaylist.tracks.length === 0 ? (
           <div className="text-center py-16 text-zinc-500 text-sm">
             This playlist contains no tracks yet.
           </div>
         ) : (
           <div className="space-y-1">
-            {playlist.tracks.map((track, idx) => {
+            {currentPlaylist.tracks.map((track, idx) => {
               const isCurrent = currentTrack?.id === track.id;
 
               return (
@@ -185,7 +247,7 @@ export function PlaylistDetailView({
                   }`}
                 >
                   <div
-                    onClick={() => playTrack(track, playlist.tracks)}
+                    onClick={() => playTrack(track, currentPlaylist.tracks)}
                     className="flex items-center gap-4 min-w-0 flex-1 cursor-pointer"
                   >
                     <span className="w-6 text-center text-xs text-zinc-500 font-mono">
@@ -211,16 +273,15 @@ export function PlaylistDetailView({
                       >
                         {track.title}
                       </p>
-                      <p className="text-xs text-zinc-400 truncate mt-0.5">{track.artist}</p>
+                      <p className="text-xs text-zinc-400 truncate mt-0.5">
+                        {track.artist} {track.album ? `• ${track.album}` : ''}
+                      </p>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="text-xs font-mono text-zinc-500 mr-2">
-                      {track.durationFormatted ||
-                        `${Math.floor(track.duration / 60)}:${(track.duration % 60)
-                          .toString()
-                          .padStart(2, '0')}`}
+                      {track.durationFormatted || '3:30'}
                     </span>
 
                     <button
@@ -232,22 +293,11 @@ export function PlaylistDetailView({
                     </button>
 
                     <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setAddToPlaylistTrack(track);
-                      }}
+                      onClick={() => setAddToPlaylistTrack(track)}
                       className="p-2 text-zinc-500 hover:text-white hover:bg-white/5 rounded-xl transition-colors"
                       title="Add to playlist"
                     >
                       <Disc3 className="w-4 h-4" />
-                    </button>
-
-                    <button
-                      onClick={() => toggleFavoriteTrack(track)}
-                      className="p-2 text-zinc-500 hover:text-rose-400 hover:bg-white/5 rounded-xl transition-colors"
-                      title="Favorite"
-                    >
-                      <Heart className="w-4 h-4" />
                     </button>
 
                     <a
@@ -258,7 +308,7 @@ export function PlaylistDetailView({
                       )}
                       download={`${track.artist} - ${track.title}.mp3`}
                       className="p-2 text-zinc-500 hover:text-emerald-400 hover:bg-white/5 rounded-xl transition-colors"
-                      title="Download MP3"
+                      title="Download MP3 file directly to computer"
                     >
                       <ArrowDownToLine className="w-4 h-4" />
                     </a>
