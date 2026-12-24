@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import type { Playlist, Track } from '@/types/music';
 import { useAudioPlayer } from '@/context/AudioPlayerContext';
-import { saveTrackOffline, toggleFavoriteTrack, savePlaylist, deletePlaylist } from '@/lib/storage';
+import { saveTrackOffline, toggleFavoriteTrack, savePlaylist, deletePlaylist, getSavedPlaylists } from '@/lib/storage';
 import { PlaylistCover } from '@/components/PlaylistCover';
 import { getApiUrl } from '@/lib/api';
 
@@ -37,11 +37,24 @@ export function PlaylistDetailView({
   const [loadingTracks, setLoadingTracks] = useState(playlist.tracks.length === 0);
   const [cachingAll, setCachingAll] = useState(false);
   const [cacheProgress, setCacheProgress] = useState(0);
+  const [isSaved, setIsSaved] = useState(false);
 
   const { playTrack, addToQueue, currentTrack, isPlaying, repeatMode, setRepeatMode, setAddToPlaylistTrack } = useAudioPlayer();
 
   useEffect(() => {
     setCurrentPlaylist(playlist);
+    // Check if saved in library
+    (async () => {
+      try {
+        const saved = await getSavedPlaylists();
+        if (saved.some((p) => p.id === playlist.id)) {
+          setIsSaved(true);
+        }
+      } catch (e) {
+        // ignore
+      }
+    })();
+
     if (!playlist.tracks || playlist.tracks.length === 0) {
       let isMounted = true;
       setLoadingTracks(true);
@@ -66,7 +79,7 @@ export function PlaylistDetailView({
             const data = await res.json();
             if (data && data.tracks && data.tracks.length > 0) {
               if (isMounted) {
-                setCurrentPlaylist({
+                const albumPlaylist: Playlist = {
                   id: data.id,
                   title: data.title,
                   description: data.artist ? `Album by ${data.artist}` : undefined,
@@ -74,7 +87,8 @@ export function PlaylistDetailView({
                   author: data.artist,
                   tracks: data.tracks,
                   source: 'youtube',
-                });
+                };
+                setCurrentPlaylist(albumPlaylist);
                 setLoadingTracks(false);
                 return;
               }
@@ -91,6 +105,18 @@ export function PlaylistDetailView({
       };
     }
   }, [playlist]);
+
+  const handleSaveToLibrary = async () => {
+    try {
+      await savePlaylist(currentPlaylist);
+      setIsSaved(true);
+      if (onPlaylistUpdated) {
+        onPlaylistUpdated();
+      }
+    } catch (e) {
+      console.error('Failed to save playlist to library:', e);
+    }
+  };
 
   const totalSeconds = currentPlaylist.tracks.reduce((acc, t) => acc + (t.duration || 0), 0);
   const totalMins = Math.floor(totalSeconds / 60);
@@ -186,6 +212,20 @@ export function PlaylistDetailView({
               >
                 <Shuffle className="w-4 h-4" />
                 <span>Shuffle</span>
+              </button>
+
+              <button
+                onClick={handleSaveToLibrary}
+                disabled={isSaved || loadingTracks}
+                className={`flex items-center gap-2 px-5 py-3 rounded-2xl text-xs font-semibold border transition-colors ${
+                  isSaved
+                    ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400 cursor-default'
+                    : 'bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white border-white/15'
+                }`}
+                title={isSaved ? 'Saved in your library' : 'Save playlist to your library'}
+              >
+                <Heart className={`w-4 h-4 ${isSaved ? 'fill-emerald-400 text-emerald-400' : ''}`} />
+                <span>{isSaved ? 'Saved in Library' : 'Save to Library'}</span>
               </button>
 
               <button
